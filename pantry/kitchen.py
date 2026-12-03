@@ -7,6 +7,7 @@ comes from what they return.
 from __future__ import annotations
 
 import json
+import math
 from datetime import date
 from pathlib import Path
 
@@ -108,7 +109,12 @@ class Kitchen:
         have, missing, ask_first = [], [], []
         for ing in ings:
             item = normalize_name(ing["item"])
-            need = to_item_unit(item, ing["amount"] * scale, ing.get("unit", ""))
+            try:
+                need = to_item_unit(item, ing["amount"] * scale, ing.get("unit", ""))
+            except ValueError as exc:   # one ingredient we can't convert must not break the whole check
+                missing.append({"item": item, "need": f"{ing['amount'] * scale:g} {ing.get('unit', '')}",
+                                "note": f"Could not check this one: {exc}"})
+                continue
             mine = sum(e.amount for e in status if e.item == item and e.owner in (cook, "shared")) \
                 if cook else sum(e.amount for e in status if e.item == item)
             others = {e.owner: e.amount for e in status
@@ -150,29 +156,49 @@ class Kitchen:
             result["tell_owner"] = f"Heads-up for {owner}: {person} used {fmt_amount(name, qty)} of your {name}."
         return result
 
-    def add_purchase(self, items: list[dict], buyer: str, day: date | None = None) -> list[str]:
-        added = []
-        events = []
+    @staticmethod
+    def _read_item(it: dict, amount_key: str) -> tuple[str, float]:
+        """Name and amount in the item's own unit. Raises ValueError with a readable reason."""
+        raw = it.get("item") or it.get("name")
+        name = normalize_name(raw) if isinstance(raw, str) else ""
+        if not name:
+            raise ValueError("no item name")
+        try:
+            amount = float(it.get(amount_key))
+        except (TypeError, ValueError):
+            raise ValueError("the amount is missing or not a number") from None
+        if not math.isfinite(amount) or amount < 0:
+            raise ValueError("the amount is missing or not valid")
+        unit = it.get("unit")
+        return name, to_item_unit(name, amount, unit if isinstance(unit, str) else "")
+
+    def add_purchase(self, items: list[dict], buyer: str, day: date | None = None) -> dict:
+        """Save what can be saved. One unreadable item is reported, and does not block the others."""
+        added, skipped, events = [], [], []
         for it in items:
-            name = normalize_name(it.get("item") or it.get("name", ""))
-            if not name:
+            try:
+                name, qty = self._read_item(it, "quantity")
+                if qty <= 0:
+                    raise ValueError("the amount must be more than zero")
+            except ValueError as exc:
+                skipped.append(f"{it.get('item') or it.get('name') or 'unnamed item'}: {exc}")
                 continue
-            qty = to_item_unit(name, float(it.get("quantity", 1) or 1), it.get("unit", ""))
             owner = it.get("owner") or self._owner_for(name, buyer)
             events.append(Event(day or self.today, "purchase", name, owner, qty, person=buyer, source="receipt"))
             added.append(f"{fmt_amount(name, qty)} {'(shared)' if owner == 'shared' else 'for ' + owner}")
         self.db.add_many(events)
-        return added
+        return {"added": added, "skipped": skipped}
 
-    def add_count(self, items: list[dict], owner: str, person: str, day: date | None = None) -> list[str]:
+    def add_count(self, items: list[dict], owner: str, person: str, day: date | None = None) -> dict:
         """Record what a shelf photo saw. Items not seen are NOT set to zero: a photo can miss them."""
-        events, seen = [], []
+        events, added, skipped = [], [], []
         for it in items:
-            name = normalize_name(it.get("item") or it.get("name", ""))
-            if not name:
+            try:
+                name, qty = self._read_item(it, "amount")
+            except ValueError as exc:
+                skipped.append(f"{it.get('item') or it.get('name') or 'unnamed item'}: {exc}")
                 continue
-            qty = to_item_unit(name, float(it.get("amount", 0) or 0), it.get("unit", ""))
             events.append(Event(day or self.today, "count", name, owner, qty, person=person, source="photo"))
-            seen.append(f"{name}: {fmt_amount(name, qty)}")
+            added.append(f"{name}: {fmt_amount(name, qty)}")
         self.db.add_many(events)
-        return seen
+        return {"added": added, "skipped": skipped}

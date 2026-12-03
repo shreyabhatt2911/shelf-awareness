@@ -153,3 +153,22 @@ def test_receipt_reader_retries_when_lines_do_not_add_up():
     assert res.attempts == 2 and res.check_passed
     assert "3.81" in client.calls[1]["messages"][-1]["content"] or "difference" in client.calls[1]["messages"][-1]["content"]
     assert receipt_check(good)[0] is True and parse_json("noise {\"a\": 1} noise") == {"a": 1}
+
+
+# ---------- one bad item must not block the rest ----------
+def test_bad_items_are_reported_and_good_ones_saved_on_the_receipt_date():
+    k = Kitchen(PantryDB(":memory:"), today=D0)
+    res = k.add_purchase([{"item": "carrot", "quantity": 1, "unit": "kg"},
+                          {"item": "onion", "quantity": float("nan"), "unit": "pcs"},
+                          {"item": float("nan"), "quantity": 1, "unit": "pcs"},
+                          {"item": "milk", "quantity": 1, "unit": "l"}], buyer="Shreya", day=D0 - timedelta(1))
+    assert len(res["added"]) == 1 and len(res["skipped"]) == 3
+    assert [(e.item, e.day) for e in k.db.events()] == [("milk", D0 - timedelta(1))]
+
+
+def test_recipe_check_survives_an_ingredient_it_cannot_convert():
+    kitchen = Kitchen(PantryDB(":memory:"), today=D0)
+    kitchen.add_purchase([{"item": "rice", "quantity": 1, "unit": "kg"}], buyer="Shreya")
+    res = kitchen.check_recipe(ingredients=[{"item": "carrot", "amount": 200, "unit": "g"},
+                                            {"item": "rice", "amount": 1, "unit": "g"}], cook="Shreya")
+    assert "carrot" in [m["item"] for m in res["missing"]] and "rice" in [h["item"] for h in res["have"]]

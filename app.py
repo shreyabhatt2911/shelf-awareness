@@ -14,7 +14,8 @@ import streamlit as st
 
 from pantry.agent import run_agent
 from pantry.db import PantryDB
-from pantry.evaluate import KALMAN, calibration, daily_estimates, duplicates_prevented, load_simulation, summarise
+from pantry.evaluate import (KALMAN, LAST_PHOTO, NO_HABITS, calibration, daily_estimates, duplicates_prevented,
+                             load_simulation, summarise)
 from pantry.kitchen import Kitchen
 from pantry.llm import describe_error, get_client, read_receipt, read_shelf, test_connection
 from pantry.simulate import simulate
@@ -44,6 +45,15 @@ def load_demo(db: PantryDB) -> None:
     load_simulation(db, simulate(seed=SEED, end=date.today()))
     st.session_state.pop("history", None)
     st.session_state.pop("chat", None)
+
+
+def show_saved(key: str) -> None:
+    """Show once, after the rerun, what was saved and what was not."""
+    saved = st.session_state.pop(key, None)
+    if saved and saved["added"]:
+        st.success("Saved: " + "; ".join(saved["added"]))
+    if saved and saved["skipped"]:
+        st.warning("Not saved: " + "; ".join(saved["skipped"]))
 
 
 db = get_db()
@@ -131,15 +141,22 @@ with tab_now:
 # ---------------- receipt ----------------
 with tab_receipt:
     buyer = st.selectbox("Who bought this?", db.people(), index=db.people().index(person), key="buyer")
-    up = st.file_uploader("Receipt photo", type=["jpg", "jpeg", "png"], key="receipt_up")
+    up = st.file_uploader("Receipt photo", type=["jpg", "jpeg", "png"], key="receipt_up",
+                          on_change=lambda: st.session_state.pop("receipt", None))
     use_sample = st.button("Try the sample test receipt") if SAMPLE_RECEIPT.exists() else False
     image, mime = None, None
     if up:
-        image, mime = up.getvalue(), up.type
-    elif use_sample:
+        st.image(up.getvalue(), width=320)
+        # Only read on a click: Streamlit reruns this script on every interaction.
+        if st.button("Read this receipt"):
+            image, mime = up.getvalue(), up.type
+    if use_sample:
         image, mime = SAMPLE_RECEIPT.read_bytes(), "image/png"
     if image is not None:
-        st.image(image, width=320)
+        if use_sample:
+            st.image(image, width=320)
+        st.session_state.pop("receipt", None)
+        st.session_state.pop("receipt_edit", None)
         if not client:
             st.error("Add an LLM key to .env first (see README).")
         else:
@@ -156,18 +173,26 @@ with tab_receipt:
         edited = st.data_editor(pd.DataFrame(lines, columns=["name_on_receipt", "item_english", "quantity",
                                                              "unit", "price_eur"]),
                                 hide_index=True, width="stretch", key="receipt_edit")
+        try:
+            found_day = min(date.fromisoformat(str(res.data.get("date"))), date.today())
+        except ValueError:
+            found_day = date.today()
+            st.warning("No readable date on the receipt. Check the date below.")
+        bought_on = st.date_input("Bought on", value=found_day, max_value=date.today())
         if st.button("Add to the pantry", type="primary"):
             items = [{"item": r.item_english, "quantity": r.quantity, "unit": r.unit}
                      for r in edited.itertuples() if r.item_english]
-            added = kitchen.add_purchase(items, buyer=buyer)
-            st.success("Added: " + ", ".join(added))
+            st.session_state.receipt_saved = kitchen.add_purchase(items, buyer=buyer, day=bought_on)
             st.session_state.pop("receipt")
+            st.rerun()
+    show_saved("receipt_saved")
 
 # ---------------- shelf photo ----------------
 with tab_shelf:
     owners = db.people() + ["shared"]
     shelf_owner = st.selectbox("Whose shelf is this?", owners, index=owners.index(person))
-    up2 = st.file_uploader("Shelf photo (fridge or cupboard)", type=["jpg", "jpeg", "png"], key="shelf_up")
+    up2 = st.file_uploader("Shelf photo (fridge or cupboard)", type=["jpg", "jpeg", "png"], key="shelf_up",
+                           on_change=lambda: st.session_state.pop("shelf", None))
     if up2:
         st.image(up2.getvalue(), width=360)
         if not client:
@@ -185,11 +210,12 @@ with tab_shelf:
                                  hide_index=True, width="stretch", key="shelf_edit")
         st.caption("Check the list before saving. Items the photo missed are left as they were, not set to zero.")
         if st.button("Save these counts", type="primary"):
-            seen = kitchen.add_count([{"item": r.item_english, "amount": r.amount, "unit": r.unit}
+            st.session_state.shelf_saved = kitchen.add_count([{"item": r.item_english, "amount": r.amount, "unit": r.unit}
                                       for r in edited2.itertuples() if r.item_english],
                                      owner=shelf_owner, person=person)
-            st.success("Saved: " + "; ".join(seen))
             st.session_state.pop("shelf")
+            st.rerun()
+    show_saved("shelf_saved")
 
 # ---------------- accuracy ----------------
 with tab_eval:
@@ -211,8 +237,8 @@ with tab_eval:
     chart = alt.Chart(plot).mark_line(interpolate="step-after").encode(
         x=alt.X("day:T", title=None), y=alt.Y("amount:Q", title="amount"),
         color=alt.Color("series:N", scale=alt.Scale(
-            domain=["True stock", "Agent (counts + receipts + habits)", "Counts + receipts, no habits"],
-            range=["#222222", "#2f6fdb", "#b0b0b0"])),
+            domain=["True stock", KALMAN, LAST_PHOTO, NO_HABITS],
+            range=["#222222", "#2f6fdb", "#e08a2e", "#b0b0b0"])),
     )
     photos = events[(events["item"] == item) & (events["owner"] == owner) & (events["kind"] == "count")]
     photos = photos[photos["day"] >= d["day"].min()]
