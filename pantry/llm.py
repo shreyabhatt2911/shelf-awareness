@@ -16,21 +16,90 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+
+
+PLACEHOLDER = "paste-your-key-here"
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
 
 def get_client():
-    """OpenAI-compatible client and model name from the environment, or (None, None) if no key."""
+    """OpenAI-compatible client and model name from .env, or (None, None) if there is no real key.
+
+    .env is re-read every time, so a key pasted in while the app is running works on the next click.
+    """
     from openai import OpenAI
 
-    key = os.getenv("LLM_API_KEY")
-    if not key:
+    load_dotenv(ENV_PATH, override=True)
+    key = (os.getenv("LLM_API_KEY") or "").strip().strip("\"'")
+    if not key or key == PLACEHOLDER:
         return None, None
     client = OpenAI(api_key=key, base_url=os.getenv("LLM_BASE_URL") or None)
     return client, os.getenv("LLM_MODEL", "gemini-flash-latest")
+
+
+HINTS = {
+    400: "The API rejected the request. Check LLM_MODEL in .env: use 'Test the connection' in the sidebar "
+         "to list the model names your key can use.",
+    401: "The API key was not accepted. Check LLM_API_KEY in .env (no quotes, no spaces).",
+    403: "The key is not allowed to use this API or model. Check the key in Google AI Studio.",
+    404: "That model name does not exist for this API. Use 'Test the connection' to see valid names.",
+    429: "Rate limit or free-tier quota reached. Wait a minute and try again.",
+}
+
+
+def describe_error(exc: Exception) -> str:
+    """Readable error with the provider's own message and a hint, instead of just 'Error code: 400'."""
+    status = getattr(exc, "status_code", None)
+    body = getattr(exc, "body", None)
+    detail = ""
+    if isinstance(body, list) and body:          # Gemini sometimes wraps the error in a list
+        body = body[0]
+    if isinstance(body, dict):
+        err = body.get("error", body)
+        detail = err.get("message") if isinstance(err, dict) else str(err)
+    elif body:
+        detail = str(body)
+    if not detail:
+        resp = getattr(exc, "response", None)
+        detail = (getattr(resp, "text", "") or str(exc))[:800]
+    hint = HINTS.get(status, "")
+    if "api key" in detail.lower() or "api_key" in detail.lower():
+        hint = ("The key itself was rejected. In .env, LLM_API_KEY must be your real key from Google AI Studio "
+                "(it starts with 'AIza'), with no quotes or spaces.")
+    return f"Error {status or ''}: {detail}" + (f"\n\nHint: {hint}" if hint else "")
+
+
+def test_connection(client, model: str) -> list[tuple[str, bool, str]]:
+    """Three quick checks: list models, a plain reply, and a reply that uses a tool."""
+    results = []
+    try:
+        names = sorted(m.id.replace("models/", "") for m in client.models.list())
+        flash = [n for n in names if "flash" in n] or names
+        results.append(("Models your key can use", True, ", ".join(flash[:15])))
+    except Exception as exc:
+        results.append(("Models your key can use", False, describe_error(exc)))
+    try:
+        r = client.chat.completions.create(model=model, messages=[{"role": "user", "content": "Say OK"}])
+        results.append((f"Plain reply from {model}", True, (r.choices[0].message.content or "").strip()[:80]))
+    except Exception as exc:
+        results.append((f"Plain reply from {model}", False, describe_error(exc)))
+    try:
+        tool = {"type": "function", "function": {
+            "name": "check_stock", "description": "Stock of an item",
+            "parameters": {"type": "object", "properties": {"item": {"type": "string"}}, "required": ["item"]}}}
+        r = client.chat.completions.create(model=model, tools=[tool],
+                                           messages=[{"role": "user", "content": "Do we have milk?"}])
+        calls = r.choices[0].message.tool_calls or []
+        results.append(("Tool calling", bool(calls),
+                        f"called {calls[0].function.name}({calls[0].function.arguments})" if calls
+                        else "The model answered without calling the tool."))
+    except Exception as exc:
+        results.append(("Tool calling", False, describe_error(exc)))
+    return results
 
 
 def parse_json(text: str) -> dict:

@@ -48,16 +48,13 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {"max_minutes": {"type": "integer"}}}}},
     {"type": "function", "function": {
         "name": "low_stock",
-        "description": "Items that are running low (the user's own and shared items).",
-        "parameters": {"type": "object", "properties": {}}}},
+        "description": "Items that are running low (the user's own and shared items)."}},
     {"type": "function", "function": {
         "name": "expiring_soon",
-        "description": "Items that have probably been in the kitchen long enough to go off soon.",
-        "parameters": {"type": "object", "properties": {}}}},
+        "description": "Items that have probably been in the kitchen long enough to go off soon."}},
     {"type": "function", "function": {
         "name": "shopping_list",
-        "description": "What the user should buy: their own low items plus low shared items.",
-        "parameters": {"type": "object", "properties": {}}}},
+        "description": "What the user should buy: their own low items plus low shared items."}},
     {"type": "function", "function": {
         "name": "log_use",
         "description": "Record that someone used an amount of an item (only needed for unusual amounts). "

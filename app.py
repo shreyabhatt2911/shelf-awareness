@@ -16,7 +16,7 @@ from pantry.agent import run_agent
 from pantry.db import PantryDB
 from pantry.evaluate import KALMAN, calibration, daily_estimates, duplicates_prevented, load_simulation, summarise
 from pantry.kitchen import Kitchen
-from pantry.llm import get_client, read_receipt, read_shelf
+from pantry.llm import describe_error, get_client, read_receipt, read_shelf, test_connection
 from pantry.simulate import simulate
 
 ROOT = Path(__file__).resolve().parent
@@ -62,9 +62,14 @@ with st.sidebar:
         st.rerun()
     st.divider()
     if client:
-        st.success(f"LLM connected: {model}")
+        st.success(f"LLM key found. Model: {model}")
+        if st.button("Test the connection"):
+            with st.spinner("Testing..."):
+                for name, ok, info in test_connection(client, model):
+                    (st.success if ok else st.error)(f"**{name}**: {info}")
     else:
-        st.warning("No LLM key yet. Add LLM_API_KEY to .env to use chat and photo reading. "
+        st.warning("No API key yet. Open the .env file in the project folder and replace "
+                   "'paste-your-key-here' with your key from Google AI Studio, then save. "
                    "The kitchen view and the accuracy tab work without it.")
 
 tab_chat, tab_now, tab_receipt, tab_shelf, tab_eval = st.tabs(
@@ -96,7 +101,7 @@ with tab_chat:
                     st.session_state.history = reply.messages[1:]   # keep everything but the system prompt
                     st.session_state.chat.append(("assistant", reply.text, reply.trace))
                 except Exception as exc:
-                    st.session_state.chat.append(("assistant", f"LLM error: {exc}", None))
+                    st.session_state.chat.append(("assistant", describe_error(exc), None))
             st.rerun()
 
 # ---------------- kitchen now ----------------
@@ -142,7 +147,7 @@ with tab_receipt:
                 try:
                     st.session_state.receipt = read_receipt(image, mime, client, model)
                 except Exception as exc:
-                    st.error(f"Could not read the receipt: {exc}")
+                    st.error(f"Could not read the receipt. {describe_error(exc)}")
     res = st.session_state.get("receipt")
     if res:
         (st.success if res.check_passed else st.warning)(
@@ -172,7 +177,7 @@ with tab_shelf:
                 try:
                     st.session_state.shelf = read_shelf(up2.getvalue(), up2.type, client, model)
                 except Exception as exc:
-                    st.error(f"Could not read the photo: {exc}")
+                    st.error(f"Could not read the photo. {describe_error(exc)}")
     shelf = st.session_state.get("shelf")
     if shelf:
         edited2 = st.data_editor(pd.DataFrame(shelf.get("items", []),
