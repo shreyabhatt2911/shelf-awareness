@@ -1,0 +1,79 @@
+[
+  {
+    "name": "Chicken curry",
+    "serves": 3,
+    "minutes": 50,
+    "effort": "medium",
+    "ingredients": [
+      {"item": "chicken", "amount": 500, "unit": "g"},
+      {"item": "onion", "amount": 2, "unit": "pcs"},
+      {"item": "tomato", "amount": 2, "unit": "pcs"},
+      {"item": "garlic", "amount": 4, "unit": "cloves"},
+      {"item": "ginger", "amount": 20, "unit": "g"},
+      {"item": "yogurt", "amount": 100, "unit": "ml"},
+      {"item": "rice", "amount": 300, "unit": "g"}
+    ]
+  },
+  {
+    "name": "Dal with rice",
+    "serves": 3,
+    "minutes": 35,
+    "effort": "easy",
+    "ingredients": [
+      {"item": "lentils", "amount": 200, "unit": "g"},
+      {"item": "onion", "amount": 1, "unit": "pcs"},
+      {"item": "tomato", "amount": 1, "unit": "pcs"},
+      {"item": "garlic", "amount": 3, "unit": "cloves"},
+      {"item": "ginger", "amount": 10, "unit": "g"},
+      {"item": "rice", "amount": 300, "unit": "g"}
+    ]
+  },
+  {
+    "name": "Masala omelette",
+    "serves": 1,
+    "minutes": 10,
+    "effort": "easy",
+    "ingredients": [
+      {"item": "egg", "amount": 3, "unit": "pcs"},
+      {"item": "onion", "amount": 0.5, "unit": "pcs"},
+      {"item": "tomato", "amount": 0.5, "unit": "pcs"},
+      {"item": "cheese", "amount": 20, "unit": "g"}
+    ]
+  },
+  {
+    "name": "Tomato pasta",
+    "serves": 2,
+    "minutes": 20,
+    "effort": "easy",
+    "ingredients": [
+      {"item": "pasta", "amount": 250, "unit": "g"},
+      {"item": "tomato", "amount": 3, "unit": "pcs"},
+      {"item": "garlic", "amount": 2, "unit": "cloves"},
+      {"item": "onion", "amount": 1, "unit": "pcs"},
+      {"item": "cheese", "amount": 40, "unit": "g"}
+    ]
+  },
+  {
+    "name": "Spinach and potato sabzi",
+    "serves": 2,
+    "minutes": 25,
+    "effort": "easy",
+    "ingredients": [
+      {"item": "potato", "amount": 3, "unit": "pcs"},
+      {"item": "spinach", "amount": 200, "unit": "g"},
+      {"item": "onion", "amount": 1, "unit": "pcs"},
+      {"item": "garlic", "amount": 2, "unit": "cloves"}
+    ]
+  },
+  {
+    "name": "Cheese toast",
+    "serves": 1,
+    "minutes": 8,
+    "effort": "easy",
+    "ingredients": [
+      {"item": "bread", "amount": 0.2, "unit": "pcs"},
+      {"item": "cheese", "amount": 40, "unit": "g"},
+      {"item": "butter", "amount": 10, "unit": "g"}
+    ]
+  }
+]
