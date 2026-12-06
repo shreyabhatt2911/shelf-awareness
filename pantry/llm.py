@@ -37,8 +37,9 @@ def get_client():
     key = (os.getenv("LLM_API_KEY") or "").strip().strip("\"'")
     if not key or key == PLACEHOLDER:
         return None, None
-    client = OpenAI(api_key=key, base_url=os.getenv("LLM_BASE_URL") or None)
-    return client, os.getenv("LLM_MODEL", "gemini-flash-latest")
+    # A time limit, so a busy provider gives a clear error instead of a spinner that never stops.
+    client = OpenAI(api_key=key, base_url=os.getenv("LLM_BASE_URL") or None, timeout=60, max_retries=1)
+    return client, os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")
 
 
 HINTS = {
@@ -48,6 +49,8 @@ HINTS = {
     403: "The key is not allowed to use this API or model. Check the key in Google AI Studio.",
     404: "That model name does not exist for this API. Use 'Test the connection' to see valid names.",
     429: "Rate limit or free-tier quota reached. Wait a minute and try again.",
+    503: "The provider's servers are busy with this model. Try again in a minute, or set LLM_MODEL in .env to "
+         "a lighter model such as gemini-3.5-flash-lite.",
 }
 
 
@@ -66,6 +69,9 @@ def describe_error(exc: Exception) -> str:
     if not detail:
         resp = getattr(exc, "response", None)
         detail = (getattr(resp, "text", "") or str(exc))[:800]
+    if status is None and "timed out" in str(exc).lower():
+        detail = "No reply within 60 seconds."
+        status = 503
     hint = HINTS.get(status, "")
     if "api key" in detail.lower() or "api_key" in detail.lower():
         hint = ("The key itself was rejected. In .env, LLM_API_KEY must be your real key from Google AI Studio "
