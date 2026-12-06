@@ -26,6 +26,8 @@ def test_dutch_names_and_units():
     assert to_item_unit("milk", 1, "l") == 1000
     assert to_item_unit("garlic", 4, "cloves") == pytest.approx(0.4)
     assert fmt_amount("tomato", 2) == "2 tomatoes"
+    assert to_item_unit("milk", 2, "litres") == 2000 and to_item_unit("rice", 2, "kilos") == 2000
+    assert normalize_name("chicken thigh fillet") == "chicken"
 
 
 # ---------- estimator ----------
