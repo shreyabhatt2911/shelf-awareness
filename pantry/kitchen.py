@@ -40,7 +40,8 @@ class Kitchen:
             "owner": e.owner,
             "estimated_amount": e.label,
             "likely_range_80pct": e.range_label,
-            "chance_low_now": round(e.p_low, 2),
+            "low_line": fmt_amount(e.item, item_info(e.item)["low"]),
+            "chance_at_or_below_low_line_now": round(e.p_low, 2),   # running low, NOT the chance it is empty
             "amount": round(e.amount, 2),
             "unit": item_info(e.item)["unit"],
             "last_photo_days_ago": e.days_since_count,
