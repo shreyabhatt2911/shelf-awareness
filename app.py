@@ -1,4 +1,4 @@
-"""Flat kitchen agent: a shared-pantry assistant for a student flat.
+"""Shelf Awareness: a shared-pantry assistant for a student flat.
 
 Run:  streamlit run app.py
 """
@@ -25,7 +25,7 @@ DB_PATH = ROOT / "data" / "pantry.db"
 SAMPLE_RECEIPT = ROOT / "data" / "samples" / "sample_receipt.png"
 SEED = 7
 
-st.set_page_config(page_title="Flat kitchen agent", layout="wide")
+st.set_page_config(page_title="Shelf Awareness", layout="wide")
 
 
 @st.cache_resource
@@ -64,7 +64,7 @@ client, model = get_client()
 
 # ---------------- sidebar ----------------
 with st.sidebar:
-    st.header("Flat kitchen agent")
+    st.header("Shelf Awareness")
     person = st.selectbox("I am", db.people())
     st.caption("Demo data: a simulated flat of three people over the last 8 weeks.")
     if st.button("Reset to the simulated flat"):
