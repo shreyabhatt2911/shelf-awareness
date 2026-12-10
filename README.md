@@ -1,12 +1,14 @@
 # Shelf Awareness
 
-A shared-pantry assistant for a student flat. You can ask it "do we have milk?" before buying, or
-"I'm making chicken curry tonight" before you defrost anything. It answers from receipts and shelf
-photos, without anyone logging what they use.
+A pantry assistant for a shared kitchen. It uses grocery receipts and shelf photos to help answer questions like “Do we have milk?” or “Do we have everything for chicken curry?” without everyone having to log what they use.
 
-**Why I built it.** I live with two flatmates. We bought milk twice because nobody knew someone else
-already had. Food got forgotten at the back of the fridge, and onions got used without anyone saying
-so. One evening I defrosted chicken and chopped everything, then found there were no onions.
+## Why I built it
+
+I live with two flatmates, and we’re not always sure what’s in the kitchen. We’ve bought milk when someone else had already bought it, forgotten food at the back of the fridge, and assumed we still had ingredients that someone had finished.
+
+One evening, I’d already defrosted chicken and started preparing a curry before realising there were no onions. It was a small annoyance, but exactly the kind of thing I wanted to avoid.
+
+I wanted a way to check what we had before going shopping or starting dinner. It also had to work without all three of us keeping an inventory up to date, which is why I built it around receipts and photos rather than logging every ingredient we use.
 
 ## What it does
 
